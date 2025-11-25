@@ -1,15 +1,42 @@
-const express = require("express");
-const multer = require("multer");
-const csv = require("fast-csv");
-const fs = require("fs");
-const axios = require("axios");
-const cheerio = require("cheerio");
-const cors = require("cors");
-const playwright = require("playwright");
+import express from "express";
+import multer from "multer";
+import csv from "fast-csv";
+import fs from "fs";
+import axios from "axios";
+import * as cheerio from "cheerio";
+import cors from "cors";
+import playwright from "playwright";
+import { OpenRouter } from "@openrouter/sdk";
+import dotenv from "dotenv";
+dotenv.config();
 
 const app = express();
 app.use(cors());
 const upload = multer({ dest: "uploads/" });
+
+const openrouter = new OpenRouter({
+  apiKey: process.env.OPENROUTER_API_KEY,
+});
+
+async function summarizeText(text) {
+  try {
+    const stream = await openrouter.chat.send({
+      model: "meta-llama/llama-3.3-70b-instruct:free",
+      messages: [
+        {
+          role: "user",
+          content: `Summarize the following text in 3–5 sentences:\n\n${text}`,
+        },
+      ],
+      stream: false,
+    });
+
+    return stream.choices[0].message.content;
+  } catch (err) {
+    console.error("Summarization error:", err);
+    return "Error generating summary";
+  }
+}
 
 app.post("/process", upload.single("file"), async (req, res) => {
   const { websiteColumn } = req.body;
@@ -36,7 +63,9 @@ app.post("/process", upload.single("file"), async (req, res) => {
 
           await browser.close();
 
-          row["scraped_content"] = text.slice(0, 5000);
+          const scraped = text.slice(0, 5000);
+          row["scraped_content"] = scraped;
+          row["summary"] = await summarizeText(scraped);
         } catch (err) {
           console.log("ERRORS", err);
           row["scraped_content"] = "Error scraping website";
