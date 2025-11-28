@@ -25,7 +25,15 @@ async function summarizeText(text) {
       messages: [
         {
           role: "user",
-          content: `Summarize the following text in 3–5 sentences:\n\n${text}`,
+          content: `I will give you a company's website content. Based on that, write an email opener that starts exactly with: "I was on your site and saw "
+
+Write describing something specific about the company based on the input.
+Do NOT add anything else.
+DO NOT write about discounts or sale.
+WRITE solely about the company.
+
+Here’s the input:
+${text}`,
         },
       ],
       stream: false,
